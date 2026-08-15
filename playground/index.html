@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>mo.api Playground</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, system-ui, sans-serif; background: #0b1020; color: #e7ecff; }
+    body { max-width: 1180px; margin: 0 auto; padding: 32px 18px 60px; }
+    h1 { margin-bottom: 4px; } p { color: #aeb9d8; }
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+    .card { background: #131b31; border: 1px solid #273558; border-radius: 14px; padding: 18px; box-shadow: 0 10px 30px #0003; }
+    label { display: block; font-size: 13px; color: #b9c5e8; margin: 12px 0 6px; }
+    input, select, textarea, button { width: 100%; box-sizing: border-box; border-radius: 9px; border: 1px solid #33456f; background: #0d1528; color: #f4f6ff; padding: 10px 12px; font: inherit; }
+    textarea { min-height: 150px; resize: vertical; }
+    button { margin-top: 14px; cursor: pointer; background: #5668ff; border-color: #7180ff; font-weight: 700; }
+    button:hover { background: #6978ff; } button:disabled { opacity: .55; cursor: wait; }
+    .stats { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+    .pill { background: #1e2b4b; padding: 7px 10px; border-radius: 99px; font-size: 12px; }
+    .results { max-height: 285px; overflow: auto; border: 1px solid #273558; border-radius: 9px; }
+    .result { padding: 11px 12px; border-bottom: 1px solid #273558; cursor: pointer; }
+    .result:last-child { border-bottom: 0; } .result:hover { background: #1b2745; }
+    .muted { color: #91a0c5; font-size: 12px; } pre { white-space: pre-wrap; line-height: 1.7; min-height: 120px; }
+    .status { margin-top: 10px; color: #9db2ed; font-size: 13px; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>mo.api Playground</h1>
+  <p>تجربة محلية للموفّرين والنماذج. لا تحفظ هذه الصفحة مفاتيح API؛ يمررها الخادم المحلي للطلب الحالي فقط.</p>
+  <div class="stats" id="stats"></div>
+  <div class="grid">
+    <section class="card">
+      <h2>اكتشاف الموفّرين</h2>
+      <label for="search">بحث</label>
+      <input id="search" placeholder="Ollama، Groq، Hugging Face..." />
+      <label for="filter">النوع</label>
+      <select id="filter"><option value="">الكل</option><option value="no-key-local">بلا مفتاح ومحلي</option><option value="free-tier">خطة مجانية</option><option value="api-key">بمفتاح API</option></select>
+      <div class="results" id="results"></div>
+      <p class="muted">اختر سجلًا لملء الإعدادات. بعض السجلات كتالوجية وتحتاج إعداد موصل خاص.</p>
+    </section>
+    <section class="card">
+      <h2>تشغيل نموذج</h2>
+      <label for="baseUrl">عنوان API الأساسي</label>
+      <input id="baseUrl" value="http://localhost:11434" />
+      <label for="apiKey">مفتاح API (اختياري)</label>
+      <input id="apiKey" type="password" placeholder="لا يُحفظ" autocomplete="off" />
+      <label for="model">اسم النموذج</label>
+      <input id="model" value="llama3.2" />
+      <label for="prompt">الطلب</label>
+      <textarea id="prompt">اشرح فكرة mo.api في جملة واحدة.</textarea>
+      <button id="run">تشغيل</button>
+      <div class="status" id="status"></div>
+      <pre id="output">ستظهر النتيجة هنا.</pre>
+    </section>
+  </div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let catalog = [];
+    const renderStats = (stats) => {
+      $("stats").innerHTML = `<span class="pill">إجمالي السجلات: ${stats.total}</span><span class="pill">الموفّرون: ${stats.providers}</span><span class="pill">المكتبات: ${stats.libraries}</span><span class="pill">بلا مفتاح: ${stats.noKey}</span>`;
+    };
+    const renderResults = () => {
+      const q = $("search").value.trim().toLowerCase();
+      const mode = $("filter").value;
+      const rows = catalog.filter(x => (!q || `${x.name} ${x.id} ${(x.tags || []).join(" ")}`.toLowerCase().includes(q)) && (!mode || x.authMode === mode)).slice(0, 80);
+      $("results").innerHTML = rows.map(x => `<div class="result" data-id="${x.id}"><strong>${x.name}</strong><div class="muted">${x.kind} · ${x.authMode} · ${x.support}</div></div>`).join("") || `<div class="result muted">لا توجد نتائج.</div>`;
+      document.querySelectorAll(".result[data-id]").forEach(el => el.onclick = () => {
+        const item = catalog.find(x => x.id === el.dataset.id); if (!item) return;
+        $("model").value = item.name.includes("Ollama") ? "llama3.2" : $("model").value;
+        if (item.name.toLowerCase().includes("ollama")) $("baseUrl").value = "http://localhost:11434";
+        $("status").textContent = `${item.name}: ${item.support}`;
+      });
+    };
+    async function init() { const data = await fetch("/api/catalog").then(r => r.json()); catalog = data.entries; renderStats(data.stats); renderResults(); }
+    $("search").oninput = renderResults; $("filter").onchange = renderResults;
+    $("run").onclick = async () => { $("run").disabled = true; $("status").textContent = "جارٍ الإرسال..."; $("output").textContent = "";
+      try { const r = await fetch("/api/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ baseUrl: $("baseUrl").value, apiKey: $("apiKey").value || undefined, model: $("model").value, prompt: $("prompt").value }) }); const data = await r.json(); if (!r.ok) throw new Error(data.error || "فشل الطلب"); $("output").textContent = data.text; $("status").textContent = `تم التنفيذ · ${data.model || $("model").value}`; } catch (e) { $("status").textContent = "حدث خطأ"; $("output").textContent = e.message; } finally { $("run").disabled = false; }
+    };
+    init().catch(e => { $("output").textContent = e.message; });
+  </script>
+</body>
+</html>

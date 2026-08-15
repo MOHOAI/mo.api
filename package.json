@@ -1,0 +1,46 @@
+{
+  "name": "mo.api",
+  "version": "0.2.0",
+  "description": "A provider-neutral TypeScript toolkit and provider catalog for discovering and running AI models through local, free-tier, and OpenAI-compatible endpoints.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": false,
+  "keywords": ["ai", "llm", "models", "providers", "free-tier", "ollama", "huggingface", "openai-compatible"],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MOHOAI/mo.api.git"
+  },
+  "bugs": {
+    "url": "https://github.com/MOHOAI/mo.api/issues"
+  },
+  "homepage": "https://github.com/MOHOAI/mo.api#readme",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "prepare": "npm run build",
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test",
+    "pack:check": "npm pack --dry-run",
+    "publish:check": "npm publish --dry-run",
+    "playground": "npm run build && node playground/server.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}
